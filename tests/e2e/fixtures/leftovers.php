@@ -4,7 +4,7 @@
  * `wp eval-file <this file>`, with the plugin inactive or uninstalled: it uses no plugin code.
  *
  * Prints a JSON list of what still carries our prefix, each as `<where>:<name>`: options and network
- * options, user and post meta keys, cron hooks on any site, Action Scheduler groups, tables, and an
+ * options, user, post and HPOS order meta keys, cron hooks on any site, Action Scheduler groups, tables, and an
  * uploads folder.
  *
  * @package Performant\CustomerShippingAccount
@@ -33,6 +33,10 @@ foreach ( $perfcsa_sites as $perfcsa_site ) {
 	}
 	$perfcsa_scan( 'option', $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $perfcsa_like ) );
 	$perfcsa_scan( 'postmeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $perfcsa_like ) );
+	$perfcsa_orders_meta = $wpdb->prefix . 'wc_orders_meta';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $perfcsa_orders_meta ) ) ) ) {
+		$perfcsa_scan( 'ordermeta', $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$perfcsa_orders_meta} WHERE meta_key LIKE %s", $perfcsa_like ) );
+	}
 	wp_cache_delete( 'cron', 'options' );
 	foreach ( (array) _get_cron_array() as $perfcsa_hooks ) {
 		foreach ( array_keys( (array) $perfcsa_hooks ) as $perfcsa_hook ) {
