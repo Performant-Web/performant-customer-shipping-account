@@ -8,7 +8,7 @@
 namespace Performant\CustomerShippingAccount;
 
 /**
- * Lifecycle (SPEC §9, §13, §14). Uninstall removes settings only; order data is a later milestone.
+ * Lifecycle (SPEC §9, §13, §14). Uninstall removes settings, and order data only when the owner ticked the box.
  */
 final class Lifecycle {
 
@@ -16,13 +16,17 @@ final class Lifecycle {
 	public const DB_VERSION      = 1;
 
 	// What the plugin stores (SPEC §9 data table); uninstall reads these.
-	public const OPTION_DB_VERSION       = 'perfcsa_db_version';
-	public const OPTION_CARRIERS         = 'perfcsa_carriers';
-	public const OPTION_INSTANCE_PATTERN = 'woocommerce_perfcsa_account_%d_settings';
-	public const META_CARRIER            = '_perfcsa_carrier';
-	public const META_CARRIER_NAME       = '_perfcsa_carrier_name';
-	public const META_ACCOUNT_NUMBER     = '_perfcsa_account_number';
-	public const META_BLOCKS_PREFIX      = '_wc_other/performant-csa/';
+	public const OPTION_DB_VERSION        = 'perfcsa_db_version';
+	public const OPTION_REMOVE_ORDER_DATA = 'perfcsa_remove_order_data';
+	public const OPTION_CARRIERS          = 'perfcsa_carriers';
+	public const OPTION_INSTANCE_PATTERN  = 'woocommerce_perfcsa_account_%d_settings';
+	public const META_CARRIER             = '_perfcsa_carrier';
+	public const META_CARRIER_NAME        = '_perfcsa_carrier_name';
+	public const META_ACCOUNT_NUMBER      = '_perfcsa_account_number';
+	public const META_BLOCKS_PREFIX       = '_wc_other/performant-csa/';
+
+	// Orders handled per round when removing order data on uninstall (SPEC §14).
+	public const BATCH_SIZE = 200;
 
 	/**
 	 * Whether the WooCommerce version is new enough.
@@ -63,6 +67,10 @@ final class Lifecycle {
 	 */
 	public static function uninstall(): void {
 		global $wpdb;
+		if ( 'yes' === get_option( self::OPTION_REMOVE_ORDER_DATA, 'no' ) ) {
+			self::remove_order_data();
+		}
+		delete_option( self::OPTION_REMOVE_ORDER_DATA );
 		delete_option( self::OPTION_CARRIERS );
 		delete_option( self::OPTION_DB_VERSION );
 
@@ -78,6 +86,59 @@ final class Lifecycle {
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see above.
 		$wpdb->delete( $table, array( 'method_id' => 'perfcsa_account' ) );
+	}
+
+	/**
+	 * Delete our order meta, 200 orders at a time, from the HPOS and posts meta tables (those that exist).
+	 * Fires `perfcsa_uninstall_batch` with the order ids of each batch.
+	 */
+	private static function remove_order_data(): void {
+		global $wpdb;
+		$tables = array();
+		$map    = array(
+			$wpdb->prefix . 'wc_orders_meta' => 'order_id',
+			$wpdb->postmeta                  => 'post_id',
+		);
+		foreach ( $map as $table => $id_column ) {
+			// A probe rather than SHOW TABLES, which does not list temporary tables. The HPOS table may not exist.
+			$suppress = $wpdb->suppress_errors( true );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from the prefix.
+			$exists = false !== $wpdb->query( "SELECT 1 FROM {$table} LIMIT 1" );
+			$wpdb->suppress_errors( $suppress );
+			if ( $exists ) {
+				$tables[ $table ] = $id_column;
+			}
+		}
+		$where   = $wpdb->prepare(
+			'(meta_key IN (%s, %s, %s) OR meta_key LIKE %s)',
+			self::META_CARRIER,
+			self::META_CARRIER_NAME,
+			self::META_ACCOUNT_NUMBER,
+			$wpdb->esc_like( self::META_BLOCKS_PREFIX ) . '%'
+		);
+		$selects = array();
+		foreach ( $tables as $table => $id_column ) {
+			$selects[] = "SELECT {$id_column} AS id FROM {$table} WHERE {$where}";
+		}
+		if ( ! $selects ) {
+			return;
+		}
+		$union = implode( ' UNION ', $selects );
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- built from table names and a prepared clause.
+			$ids = array_map( 'intval', $wpdb->get_col( sprintf( 'SELECT DISTINCT id FROM (%s) AS perfcsa_ids ORDER BY id ASC LIMIT %d', $union, self::BATCH_SIZE ) ) );
+			if ( ! $ids ) {
+				break;
+			}
+			do_action( 'perfcsa_uninstall_batch', $ids );
+			$list    = implode( ',', $ids );
+			$deleted = 0;
+			foreach ( $tables as $table => $id_column ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are integers.
+				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE {$id_column} IN ({$list}) AND {$where}" );
+			}
+		} while ( $deleted > 0 );
+		wp_cache_flush();
 	}
 
 	/**
