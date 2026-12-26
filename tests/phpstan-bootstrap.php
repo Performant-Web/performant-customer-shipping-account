@@ -57,3 +57,62 @@ if ( ! class_exists( 'WC_Shipping_Method' ) ) {
 		}
 	}
 }
+
+if ( ! class_exists( 'WC_Order' ) ) {
+	/**
+	 * The parts of WooCommerce's order we use, so PHPStan can check OrderMeta. Never loaded at runtime.
+	 */
+	class WC_Order { // phpcs:ignore Generic.Files.OneObjectStructurePerFile,Universal.Files.SeparateFunctionsFromOO
+		public function get_id(): int {
+			return 0;
+		}
+
+		/** @return array<int, WC_Order_Item_Shipping> */
+		public function get_shipping_methods(): array {
+			return array();
+		}
+
+		/**
+		 * @param string $key   Key.
+		 * @param bool   $single Single value.
+		 * @return mixed
+		 */
+		public function get_meta( $key = '', $single = true ) {
+			return '';
+		}
+
+		/**
+		 * @param string $key   Key.
+		 * @param mixed  $value Value.
+		 */
+		public function update_meta_data( $key, $value ): void {}
+
+		/** @param string $key Key. */
+		public function delete_meta_data( $key ): void {}
+
+		/**
+		 * @param string $note          Note.
+		 * @param int    $is_customer   Customer note.
+		 */
+		public function add_order_note( $note, $is_customer = 0 ): int {
+			return 0;
+		}
+	}
+
+	/**
+	 * A shipping line of an order. Never loaded at runtime.
+	 */
+	class WC_Order_Item_Shipping { // phpcs:ignore Generic.Files.OneObjectStructurePerFile,Universal.Files.SeparateFunctionsFromOO
+		public function get_method_id(): string {
+			return '';
+		}
+	}
+
+	/**
+	 * @param mixed $order Order or id.
+	 * @return WC_Order|false
+	 */
+	function wc_get_order( $order = false ) { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO
+		return false;
+	}
+}
