@@ -11,6 +11,11 @@ function leftovers(): string[] {
 	return JSON.parse( testsCli( 'wp eval-file wp-content/plugins/performant-customer-shipping-account/tests/e2e/fixtures/leftovers.php' ) );
 }
 
+// Order data stays on uninstall unless the box is ticked (SPEC §14, §9 data table): orders the other specs
+// placed keep these three keys, on purpose. Anything else with our prefix is still a leftover. The ticked-box
+// test below proves the keys go when asked.
+const KEPT_ORDER_META = /^(ordermeta|postmeta):_perfcsa_(carrier|carrier_name|account_number)$/;
+
 test.describe( 'Org pain suite: lifecycle', () => {
 	test.describe.configure( { timeout: 300_000 } );
 
@@ -28,7 +33,8 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		expect( wpCli( 'plugin uninstall performant-customer-shipping-account --skip-delete' ) ).toContain( 'Success' );
 
 		expect( ourLogLines( readDebugLog() ), 'debug.log lines from our files' ).toEqual( [] );
-		expect( leftovers(), 'nothing with our prefix after uninstall (QUALITY §3.1)' ).toEqual( [] );
+		const left = leftovers().filter( ( found ) => ! KEPT_ORDER_META.test( found ) );
+		expect( left, 'nothing with our prefix after uninstall, but the order data kept by default (QUALITY §3.1, SPEC §14)' ).toEqual( [] );
 	} );
 
 	test( 'with the remove box ticked, uninstall also removes order data', async ( { requestUtils } ) => {
