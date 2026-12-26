@@ -195,12 +195,28 @@ class ClassicCheckoutTest extends WP_UnitTestCase {
 		$this->assertSame( '', $flat->get_meta( OrderMeta::ACCOUNT_NUMBER ) );
 	}
 
+	/**
+	 * The first render of the fields adds no query beyond WordPress's own option loads (SPEC §10). Every page
+	 * has already loaded the autoloaded options before the checkout renders, and the carrier list is one of them,
+	 * so the first call is the one measured, not a second call to itself.
+	 */
 	public function test_rendering_adds_no_queries() {
 		global $wpdb;
+		update_option(
+			'perfcsa_carriers',
+			array(
+				array(
+					'key'     => 'ups',
+					'name'    => 'UPS',
+					'enabled' => true,
+				),
+			)
+		);
+		wp_load_alloptions();
 		$this->package_with( array( 'perfcsa_account:7' ) );
-		ClassicCheckout::block(); // Warm WordPress's own option cache.
 		$before = $wpdb->num_queries;
-		ClassicCheckout::block();
+		$html   = ClassicCheckout::block();
+		$this->assertStringContainsString( 'name="perfcsa_carrier"', $html );
 		$this->assertSame( $before, $wpdb->num_queries );
 	}
 }
