@@ -8,6 +8,8 @@ const PLUGIN_DIR = 'performant-customer-shipping-account';
 const PASSWORD = 'Passw0rd!perfcsa';
 const REFUSAL = 'This shipping method is not available for your account.';
 const BAD_NUMBER = 'bad!number';
+// The F2 message from src/AccountNumber.php, which WooCommerce must pass through in the response body.
+const BAD_NUMBER_MESSAGE = 'The account number can use letters, digits, spaces and hyphens, up to 40 characters.';
 // Canada, so no zone made by another spec (they use the US) matches first.
 const ADDRESS = {
 	first_name: 'Forged',
@@ -141,9 +143,12 @@ test.describe( 'Forged checkout requests', () => {
 		const headers = await storeApiSession( page.request );
 		const response = await storeApiCheckout( page.request, headers, BAD_NUMBER );
 		expect( response.status(), ( await response.text() ).slice( 0, 1500 ) ).toBe( 400 );
-		// WooCommerce runs our field validation (BlockCheckout::validate_field) before ServerCheck sees the request.
-		expect( ( await response.json() ).code ).toBe( 'rest_invalid_param' );
-		expect( await response.text() ).not.toContain( BAD_NUMBER );
+		// WooCommerce runs our field validation (BlockCheckout::validate_field) before ServerCheck sees the request,
+		// so the refusal is our F2 message, not ServerCheck's perfcsa_invalid_field (#27 criterion relaxed, #50).
+		const text = await response.text();
+		expect( JSON.parse( text ).code ).toBe( 'rest_invalid_param' );
+		expect( text ).toContain( BAD_NUMBER_MESSAGE );
+		expect( text ).not.toContain( BAD_NUMBER );
 		expect( placedOrders() ).toBe( before );
 	} );
 } );

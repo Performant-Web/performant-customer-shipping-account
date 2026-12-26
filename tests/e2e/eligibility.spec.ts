@@ -79,8 +79,13 @@ test.describe( 'Eligibility', () => {
 	test.afterAll( async () => {
 		await removeUsers( loginFor( 'customer' ) );
 		await removeUsers( loginFor( 'subscriber' ) );
-		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/shipping/zones/${ zoneId }`, params: { force: true } } );
-		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/products/${ productId }`, params: { force: true } } );
+		// Only what beforeAll made: a failed beforeAll must show its own error, not a call to /zones/undefined.
+		if ( zoneId ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/shipping/zones/${ zoneId }`, params: { force: true } } );
+		}
+		if ( productId ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/products/${ productId }`, params: { force: true } } );
+		}
 	} );
 
 	test( 'a guest does not see the method', async ( { request } ) => {
