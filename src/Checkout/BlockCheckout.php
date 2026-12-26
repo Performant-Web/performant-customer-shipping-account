@@ -71,35 +71,38 @@ final class BlockCheckout {
 
 		woocommerce_register_additional_checkout_field(
 			array(
-				'id'       => self::CARRIER,
-				'label'    => __( 'Carrier', 'performant-customer-shipping-account' ),
-				'location' => 'order',
-				'type'     => 'select',
-				'options'  => $options,
-				'required' => $ours,
-				'hidden'   => self::inverse( $ours ),
+				'id'                         => self::CARRIER,
+				'label'                      => __( 'Carrier', 'performant-customer-shipping-account' ),
+				'location'                   => 'order',
+				'show_in_order_confirmation' => false,
+				'type'                       => 'select',
+				'options'                    => $options,
+				'required'                   => $ours,
+				'hidden'                     => self::inverse( $ours ),
 			)
 		);
 		woocommerce_register_additional_checkout_field(
 			array(
-				'id'         => self::CARRIER_OTHER,
-				'label'      => __( 'Carrier name', 'performant-customer-shipping-account' ),
-				'location'   => 'order',
-				'type'       => 'text',
-				'attributes' => array( 'maxLength' => Carriers::MAX_NAME_LENGTH ),
-				'required'   => array( 'allOf' => array( $ours, $other ) ),
-				'hidden'     => self::inverse( array( 'allOf' => array( $ours, $other ) ) ),
+				'id'                         => self::CARRIER_OTHER,
+				'label'                      => __( 'Carrier name', 'performant-customer-shipping-account' ),
+				'location'                   => 'order',
+				'show_in_order_confirmation' => false,
+				'type'                       => 'text',
+				'attributes'                 => array( 'maxLength' => Carriers::MAX_NAME_LENGTH ),
+				'required'                   => array( 'allOf' => array( $ours, $other ) ),
+				'hidden'                     => self::inverse( array( 'allOf' => array( $ours, $other ) ) ),
 			)
 		);
 		woocommerce_register_additional_checkout_field(
 			array(
-				'id'         => self::ACCOUNT_NUMBER,
-				'label'      => __( 'Carrier account number', 'performant-customer-shipping-account' ),
-				'location'   => 'order',
-				'type'       => 'text',
-				'attributes' => array( 'maxLength' => 40 ),
-				'required'   => $ours,
-				'hidden'     => self::inverse( $ours ),
+				'id'                         => self::ACCOUNT_NUMBER,
+				'label'                      => __( 'Carrier account number', 'performant-customer-shipping-account' ),
+				'location'                   => 'order',
+				'show_in_order_confirmation' => false,
+				'type'                       => 'text',
+				'attributes'                 => array( 'maxLength' => 40 ),
+				'required'                   => $ours,
+				'hidden'                     => self::inverse( $ours ),
 			)
 		);
 	}
