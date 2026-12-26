@@ -58,7 +58,18 @@ class BlockCheckoutTest extends WP_UnitTestCase {
 		foreach ( array( BlockCheckout::CARRIER, BlockCheckout::CARRIER_OTHER, BlockCheckout::ACCOUNT_NUMBER ) as $id ) {
 			$this->fields()->deregister_checkout_field( $id );
 		}
+		$wrong  = array();
+		$listen = static function ( $function_name, $message ) use ( &$wrong ) {
+			$wrong[] = $function_name . ': ' . $message;
+		};
+		add_action( 'doing_it_wrong_run', $listen, 10, 2 );
 		BlockCheckout::register_fields();
+		remove_action( 'doing_it_wrong_run', $listen, 10 );
+		$ours = array_filter(
+			$wrong,
+			static fn( $line ) => false !== strpos( $line, 'performant-csa' )
+		);
+		$this->assertSame( array(), array_values( $ours ), 'Registering our fields raised _doing_it_wrong.' );
 
 		$ids = array_keys( $this->fields()->get_additional_fields() );
 		foreach ( array( BlockCheckout::CARRIER, BlockCheckout::CARRIER_OTHER, BlockCheckout::ACCOUNT_NUMBER ) as $id ) {
