@@ -67,6 +67,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 			return 0;
 		}
 
+		public function get_customer_id(): int {
+			return 0;
+		}
+
 		/** @return array<int, WC_Order_Item_Shipping> */
 		public function get_shipping_methods(): array {
 			return array();
@@ -105,6 +109,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 	class WC_Order_Item_Shipping { // phpcs:ignore Generic.Files.OneObjectStructurePerFile,Universal.Files.SeparateFunctionsFromOO
 		public function get_method_id(): string {
 			return '';
+		}
+
+		public function get_instance_id(): int {
+			return 0;
 		}
 	}
 
