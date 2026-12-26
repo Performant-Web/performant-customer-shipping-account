@@ -41,6 +41,8 @@ final class Plugin {
 
 		add_filter( 'woocommerce_shipping_methods', array( ShippingMethod::class, 'register' ) );
 
+		OrderMeta::register();
+
 		if ( is_admin() ) {
 			Admin\CarrierSettings::register();
 		}

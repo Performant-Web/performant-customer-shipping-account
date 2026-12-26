@@ -37,6 +37,7 @@ if ( ! Performant\CustomerShippingAccount\Requirements::are_met( PHP_VERSION, ge
 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\CustomerShippingAccount\Autoloader::register( __DIR__ . '/src' );
+require_once __DIR__ . '/src/functions.php';
 
 register_activation_hook( __FILE__, array( Performant\CustomerShippingAccount\Lifecycle::class, 'activate' ) );
 add_action( 'plugins_loaded', array( Performant\CustomerShippingAccount\Plugin::class, 'boot' ) );
