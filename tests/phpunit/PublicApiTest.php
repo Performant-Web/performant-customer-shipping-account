@@ -7,6 +7,7 @@
 
 namespace Performant\CustomerShippingAccount\Tests;
 
+use Performant\CustomerShippingAccount\OrderMeta;
 use WP_UnitTestCase;
 
 /**
@@ -19,9 +20,9 @@ class PublicApiTest extends WP_UnitTestCase {
 	 */
 	private function order(): \WC_Order {
 		$order = new \WC_Order();
-		$order->update_meta_data( '_perfcsa_carrier', 'ups' );
-		$order->update_meta_data( '_perfcsa_carrier_name', 'UPS' );
-		$order->update_meta_data( '_perfcsa_account_number', 'A1-2345' );
+		$order->update_meta_data( OrderMeta::CARRIER, 'ups' );
+		$order->update_meta_data( OrderMeta::CARRIER_NAME, 'UPS' );
+		$order->update_meta_data( OrderMeta::ACCOUNT_NUMBER, 'A1-2345' );
 		$order->save();
 		return $order;
 	}

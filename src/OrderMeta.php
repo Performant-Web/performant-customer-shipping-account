@@ -104,6 +104,7 @@ final class OrderMeta {
 
 	/**
 	 * Add the private note and fire the action, once per order. The note never holds the number.
+	 * The static guard only stops a double hook call within one request, not a repeat across requests.
 	 *
 	 * @param \WC_Order $order The placed order.
 	 */
