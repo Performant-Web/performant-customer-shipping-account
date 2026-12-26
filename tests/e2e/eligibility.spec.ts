@@ -8,6 +8,9 @@ import { submitLoginForm } from './utils/login';
 const RATE = 'perfcsa_account';
 const PASSWORD = 'Passw0rd!perfcsa';
 const TITLE = 'My account';
+// A country no other spec uses. The checkout specs leave a United States zone behind, and WooCommerce
+// offers the first zone that matches (#59), so a zone with no place of its own would never be reached.
+const COUNTRY = 'NZ';
 
 type Rate = { rate_id: string; name: string };
 
@@ -20,7 +23,7 @@ async function rates( request: APIRequestContext, productId: number ): Promise< 
 	} );
 	await request.post( '/?rest_route=/wc/store/v1/cart/update-customer', {
 		headers: { Nonce: nonce },
-		data: { shipping_address: { country: 'US', state: 'CA', postcode: '90210', city: 'LA', address_1: '1 Main' } },
+		data: { shipping_address: { country: COUNTRY, state: '', postcode: '6011', city: 'Wellington', address_1: '1 Main' } },
 	} );
 	const cart = await ( await request.get( '/?rest_route=/wc/store/v1/cart' ) ).json();
 	return ( cart.shipping_rates ?? [] ).flatMap( ( p: any ) => p.shipping_rates.map( ( r: any ) => ( { rate_id: r.rate_id, name: r.name } ) ) );
@@ -60,6 +63,12 @@ test.describe( 'Eligibility', () => {
 		await removeUsers( loginFor( 'customer' ) );
 		await removeUsers( loginFor( 'subscriber' ) );
 
+		// A zone left by a run that died would be offered first for the same country.
+		const zones = await requestUtils.rest< any[] >( { method: 'GET', path: '/wc/v3/shipping/zones' } );
+		for ( const stale of zones.filter( ( z ) => z.name === 'Eligibility' ) ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/shipping/zones/${ stale.id }`, params: { force: true } } );
+		}
+
 		const product = await requestUtils.rest< any >( {
 			method: 'POST',
 			path: '/wc/v3/products',
@@ -68,6 +77,11 @@ test.describe( 'Eligibility', () => {
 		productId = product.id;
 		const zone = await requestUtils.rest< any >( { method: 'POST', path: '/wc/v3/shipping/zones', data: { name: 'Eligibility' } } );
 		zoneId = zone.id;
+		await requestUtils.rest( {
+			method: 'PUT',
+			path: `/wc/v3/shipping/zones/${ zone.id }/locations`,
+			data: [ { code: COUNTRY, type: 'country' } ],
+		} );
 		const method = await requestUtils.rest< any >( {
 			method: 'POST',
 			path: `/wc/v3/shipping/zones/${ zone.id }/methods`,
