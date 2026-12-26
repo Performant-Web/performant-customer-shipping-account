@@ -33,17 +33,23 @@ class NoNetworkTest extends WP_UnitTestCase {
 	}
 
 	public function test_boot_and_a_front_end_load_make_no_http_request() {
-		$calls = 0;
 		add_filter(
 			'pre_http_request',
-			static function ( $pre ) use ( &$calls ) {
-				++$calls;
+			function ( $pre, $args, $url ) {
+				$this->fail( 'Outside request during boot or a front-end load: ' . $url );
 				return $pre;
-			}
+			},
+			10,
+			3
 		);
+		// boot() is a no-op once it has run, so clear its guard first; the bootstrap has already booted.
+		$prop = new \ReflectionProperty( \Performant\CustomerShippingAccount\Plugin::class, 'booted' );
+		$prop->setAccessible( true );
+		$prop->setValue( null, false );
+		$loaded = did_action( 'perfcsa_loaded' );
 		\Performant\CustomerShippingAccount\Plugin::boot();
+		$this->assertGreaterThan( $loaded, did_action( 'perfcsa_loaded' ), 'boot() must run for this test to mean anything.' );
 		$this->go_to( home_url( '/' ) );
 		do_action( 'wp_loaded' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
-		$this->assertSame( 0, $calls );
 	}
 }
