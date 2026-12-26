@@ -143,4 +143,61 @@ class ServerCheckTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( 'bad!number', $e->getMessage() );
 		}
 	}
+
+	public function test_wholesale_user_is_refused_naming_the_second_instance() {
+		add_role( 'dealer', 'Dealer' );
+		update_option(
+			'woocommerce_perfcsa_account_8_settings',
+			array(
+				'mode'  => 'roles',
+				'roles' => array( 'dealer' ),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'wholesale' ) ) );
+
+		$this->assertFalse( $this->classic( $this->valid(), array( 'perfcsa_account:7' ) )->has_errors() );
+		$this->assertSame( array( self::F1 ), $this->classic( $this->valid(), array( 'perfcsa_account:8' ) )->get_error_messages( 'perfcsa_not_allowed' ) );
+
+		$user = self::factory()->user->create( array( 'role' => 'wholesale' ) );
+		try {
+			ServerCheck::check_store_api( $this->draft_for( $user, 8 ), new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' ) );
+			$this->fail( 'Expected a RouteException.' );
+		} catch ( \Automattic\WooCommerce\StoreApi\Exceptions\RouteException $e ) {
+			$this->assertSame( 'perfcsa_not_allowed', $e->getErrorCode() );
+		}
+		remove_role( 'dealer' );
+	}
+
+	/**
+	 * Draft order with our method on a given instance.
+	 *
+	 * @param int $customer_id Customer id.
+	 * @param int $instance    Instance id.
+	 */
+	private function draft_for( int $customer_id, int $instance ): \WC_Order {
+		$order = $this->draft( $customer_id );
+		foreach ( $order->get_shipping_methods() as $item ) {
+			$item->set_instance_id( $instance );
+		}
+		return $order;
+	}
+
+	public function test_local_pickup_with_empty_fields_adds_no_error_and_saves_nothing() {
+		wp_set_current_user( 0 );
+		foreach ( array( 'pickup_location:1', 'local_pickup:3' ) as $rate ) {
+			$this->assertFalse( $this->classic( array(), array( $rate ) )->has_errors(), $rate );
+		}
+
+		foreach ( array( 'pickup_location', 'local_pickup' ) as $method ) {
+			$order = new \WC_Order();
+			$item  = new \WC_Order_Item_Shipping();
+			$item->set_method_id( $method );
+			$order->add_item( $item );
+			\Performant\CustomerShippingAccount\Checkout\ClassicCheckout::save( $order, array() );
+			$order->save();
+			foreach ( array( '_perfcsa_carrier', '_perfcsa_carrier_name', '_perfcsa_account_number' ) as $key ) {
+				$this->assertSame( '', $order->get_meta( $key ), $method . ' ' . $key );
+			}
+		}
+	}
 }

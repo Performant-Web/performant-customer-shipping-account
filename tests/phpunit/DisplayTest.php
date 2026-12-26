@@ -120,4 +120,50 @@ class DisplayTest extends WP_UnitTestCase {
 		$this->assertSame( 1, substr_count( $this->email( 'new_order', $order ), '123-ABC' ) );
 		$this->assertSame( 1, substr_count( $this->email( 'new_order', $order, true ), '123-ABC' ) );
 	}
+
+	public function test_a_full_refund_keeps_the_account_and_prints_the_line_once() {
+		$order = $this->order();
+		$order->set_status( 'processing' );
+		$order->save();
+		wc_create_refund(
+			array(
+				'order_id'   => $order->get_id(),
+				'amount'     => 0,
+				'line_items' => array(),
+			)
+		);
+		$order->set_status( 'refunded' );
+		$order->save();
+
+		$fresh = wc_get_order( $order->get_id() );
+		$this->assertSame( '123-ABC', perfcsa_get_shipping_account( $fresh )['account_number'] );
+		$this->assertSame( 1, substr_count( $this->details( $fresh ), self::LINE ) );
+	}
+
+	public function test_deleting_the_buyer_keeps_the_account_and_the_new_order_email() {
+		$user  = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$order = $this->order();
+		$order->set_customer_id( $user );
+		$order->save();
+
+		wp_delete_user( $user );
+
+		$fresh = wc_get_order( $order->get_id() );
+		$this->assertSame( '123-ABC', perfcsa_get_shipping_account( $fresh )['account_number'] );
+		$this->assertSame( 1, substr_count( $this->email( 'new_order', $fresh ), self::LINE ) );
+	}
+
+	public function test_a_theme_template_replaces_ours_on_the_order_details() {
+		register_theme_directory( __DIR__ . '/fixtures' );
+		delete_site_transient( 'theme_roots' );
+		wp_clean_themes_cache();
+		switch_theme( 'theme-override' );
+		try {
+			$out = $this->details( $this->order() );
+			$this->assertSame( 1, substr_count( $out, 'THEMED LINE 123-ABC' ) );
+			$this->assertStringNotContainsString( self::LINE, $out );
+		} finally {
+			switch_theme( WP_DEFAULT_THEME );
+		}
+	}
 }
