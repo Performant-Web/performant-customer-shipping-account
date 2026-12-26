@@ -8,7 +8,7 @@
 namespace Performant\CustomerShippingAccount;
 
 /**
- * Lifecycle (SPEC §9, §13, §14). Uninstall is a later milestone.
+ * Lifecycle (SPEC §9, §13, §14). Uninstall removes settings only; order data is a later milestone.
  */
 final class Lifecycle {
 
@@ -55,6 +55,29 @@ final class Lifecycle {
 		if ( (int) get_option( self::OPTION_DB_VERSION, 0 ) < self::DB_VERSION ) {
 			update_option( self::OPTION_DB_VERSION, self::DB_VERSION, true );
 		}
+	}
+
+	/**
+	 * Uninstall, for the current site: the carrier list, schema version and our zone methods (SPEC §14).
+	 * Direct $wpdb because WooCommerce may be inactive when the plugin is deleted.
+	 */
+	public static function uninstall(): void {
+		global $wpdb;
+		delete_option( self::OPTION_CARRIERS );
+		delete_option( self::OPTION_DB_VERSION );
+
+		$table = $wpdb->prefix . 'woocommerce_shipping_zone_methods';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WooCommerce may be inactive, and this is a one-off.
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is built from the prefix.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT instance_id FROM {$table} WHERE method_id = %s", 'perfcsa_account' ) );
+		foreach ( $ids as $instance_id ) {
+			delete_option( sprintf( self::OPTION_INSTANCE_PATTERN, (int) $instance_id ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see above.
+		$wpdb->delete( $table, array( 'method_id' => 'perfcsa_account' ) );
 	}
 
 	/**

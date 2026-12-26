@@ -41,6 +41,10 @@ foreach ( $perfcsa_sites as $perfcsa_site ) {
 			}
 		}
 	}
+	$perfcsa_zone_table = $wpdb->prefix . 'woocommerce_shipping_zone_methods';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $perfcsa_zone_table ) ) ) ) {
+		$perfcsa_scan( 'zone_method', $wpdb->prepare( "SELECT instance_id FROM {$perfcsa_zone_table} WHERE method_id = %s", 'perfcsa_account' ) );
+	}
 	// Tables named with this site's prefix: the database also holds other installs' (Plugin Check's `wp_pc_`).
 	$perfcsa_scan( 'table', $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'perfcsa' ) . '%' ) );
 	$perfcsa_groups = $wpdb->prefix . 'actionscheduler_groups';
