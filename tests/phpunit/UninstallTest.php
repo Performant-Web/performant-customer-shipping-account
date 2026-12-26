@@ -7,6 +7,8 @@
 
 namespace Performant\CustomerShippingAccount\Tests;
 
+use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
+use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\CustomerShippingAccount\Lifecycle;
 use WP_UnitTestCase;
 
@@ -14,6 +16,76 @@ use WP_UnitTestCase;
  * Covers Lifecycle::uninstall().
  */
 class UninstallTest extends WP_UnitTestCase {
+
+	private const HPOS_OPTIONS = array(
+		'woocommerce_custom_orders_table_enabled',
+		'woocommerce_custom_orders_table_data_sync_enabled',
+	);
+
+	/**
+	 * The HPOS option values before the test, restored in tear_down().
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $hpos_before = array();
+
+	public function set_up() {
+		parent::set_up();
+		foreach ( self::HPOS_OPTIONS as $option ) {
+			$this->hpos_before[ $option ] = get_option( $option );
+		}
+	}
+
+	public function tear_down() {
+		// WooCommerce refuses to change the orders table while orders are unsynced, so delete them first.
+		foreach ( wc_get_orders( array( 'limit' => -1 ) ) as $order ) {
+			$order->delete( true );
+		}
+		foreach ( $this->hpos_before as $option => $value ) {
+			if ( false === $value ) {
+				delete_option( $option );
+			} else {
+				update_option( $option, $value );
+			}
+		}
+		parent::tear_down();
+	}
+
+	/**
+	 * Data for the removal test: HPOS on (custom order tables) and off (posts table).
+	 *
+	 * @return array<string,array{bool}>
+	 */
+	public function hpos(): array {
+		return array(
+			'on'  => array( true ),
+			'off' => array( false ),
+		);
+	}
+
+	/**
+	 * Switch WooCommerce's order storage without syncing the two tables.
+	 *
+	 * @param bool $on Whether HPOS is on.
+	 */
+	private function use_hpos( bool $on ): void {
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
+		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
+		update_option( 'woocommerce_custom_orders_table_enabled', $on ? 'yes' : 'no' );
+	}
+
+	/**
+	 * Count our meta rows in one table, with errors shown: a missing table must not pass as zero.
+	 *
+	 * @param string $table Full table name.
+	 */
+	private function our_meta_rows_in( string $table ): int {
+		global $wpdb;
+		$like  = $wpdb->esc_like( Lifecycle::META_BLOCKS_PREFIX ) . '%';
+		$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE meta_key LIKE %s OR meta_key LIKE %s", '\\_perfcsa\\_%', $like ) ); // phpcs:ignore WordPress.DB
+		$this->assertNotNull( $count, "{$table} can be read" );
+		return (int) $count;
+	}
 
 	/**
 	 * Add a zone method row and its instance option.
@@ -160,10 +232,20 @@ class UninstallTest extends WP_UnitTestCase {
 		return $total;
 	}
 
-	public function test_box_ticked_removes_our_order_meta_in_batches() {
-		$ids = $this->orders_with_our_meta( 450 );
+	/**
+	 * The ticked box removes our keys from the table the current storage uses, in batches of 200.
+	 *
+	 * @dataProvider hpos
+	 * @param bool $hpos Whether HPOS is on.
+	 */
+	public function test_box_ticked_removes_our_order_meta_in_batches( bool $hpos ) {
+		global $wpdb;
+		$this->use_hpos( $hpos );
+		$this->assertSame( $hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+		$storage = $hpos ? $wpdb->prefix . 'wc_orders_meta' : $wpdb->postmeta;
+		$ids     = $this->orders_with_our_meta( 450 );
 		update_option( Lifecycle::OPTION_REMOVE_ORDER_DATA, 'yes', false );
-		$this->assertGreaterThan( 0, $this->our_meta_rows() );
+		$this->assertGreaterThan( 0, $this->our_meta_rows_in( $storage ), 'our rows are in the storage table before uninstall' );
 		$batches = 0;
 		add_action(
 			'perfcsa_uninstall_batch',
@@ -174,6 +256,7 @@ class UninstallTest extends WP_UnitTestCase {
 
 		Lifecycle::uninstall();
 
+		$this->assertSame( 0, $this->our_meta_rows_in( $storage ) );
 		$this->assertSame( 0, $this->our_meta_rows() );
 		$this->assertSame( 3, $batches );
 		$this->assertFalse( get_option( Lifecycle::OPTION_REMOVE_ORDER_DATA ) );

@@ -34,7 +34,9 @@ test.describe( 'Org pain suite: lifecycle', () => {
 	test( 'with the remove box ticked, uninstall also removes order data', async ( { requestUtils } ) => {
 		await setPluginStatus( requestUtils, 'active' );
 		wpCli( 'option update perfcsa_remove_order_data yes' );
-		wpCli( "eval 'update_post_meta( wp_insert_post( array( \"post_type\" => \"shop_order_placehold\", \"post_status\" => \"draft\" ) ), \"_perfcsa_account_number\", \"A1\" );'" );
+		// A real order, in whichever storage the site uses (HPOS or posts).
+		wpCli( "eval '$o = wc_create_order(); $o->update_meta_data( \"_perfcsa_account_number\", \"A1\" ); $o->save();'" );
+		expect( leftovers(), 'the order meta is there before uninstall' ).toEqual( expect.arrayContaining( [ expect.stringMatching( /^(ordermeta|postmeta):_perfcsa_account_number$/ ) ] ) );
 		await setPluginStatus( requestUtils, 'inactive' );
 		expect( wpCli( 'plugin uninstall performant-customer-shipping-account --skip-delete' ) ).toContain( 'Success' );
 		expect( leftovers(), 'nothing with our prefix after uninstall' ).toEqual( [] );
