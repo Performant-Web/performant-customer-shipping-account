@@ -22,6 +22,7 @@ final class ServerCheck {
 	 */
 	public static function register(): void {
 		add_action( 'woocommerce_after_checkout_validation', array( self::class, 'check_classic' ), 10, 2 );
+		// Fires in CheckoutTrait::update_order_from_request() in WooCommerce 9.9.0 (minimum) and 11.4.1 (bin/dev), before the status leaves checkout-draft.
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( self::class, 'check_store_api' ), 10, 2 );
 	}
 
