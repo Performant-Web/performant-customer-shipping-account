@@ -9,6 +9,7 @@ namespace Performant\CustomerShippingAccount\Tests;
 
 use Performant\CustomerShippingAccount\Lifecycle;
 use Performant\CustomerShippingAccount\Plugin;
+use Performant\CustomerShippingAccount\ShippingMethod;
 use WP_UnitTestCase;
 
 /**
@@ -37,25 +38,18 @@ class LifecycleTest extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_old_woocommerce_loads_nothing_and_shows_the_notice_on_plugins_only() {
-		$this->reset_boot();
+	public function test_old_woocommerce_loads_nothing_and_shows_the_notice() {
 		remove_all_filters( 'woocommerce_shipping_methods' );
-		// WC_VERSION is a constant; when WooCommerce is absent boot() takes the same path.
-		if ( defined( 'WC_VERSION' ) && Lifecycle::woocommerce_ok( WC_VERSION ) ) {
-			$this->markTestSkipped( 'WooCommerce here is new enough; the check is covered by woocommerce_ok().' );
-		}
-		Plugin::boot();
-		$this->assertFalse( has_filter( 'woocommerce_shipping_methods' ) );
+		remove_all_actions( 'before_woocommerce_init' );
+		remove_all_actions( 'admin_notices' );
+		$loaded = did_action( 'perfcsa_loaded' );
 
-		set_current_screen( 'plugins' );
-		ob_start();
-		Lifecycle::render_notice();
-		$this->assertStringContainsString( 'Performant Customer Shipping Account needs WooCommerce 9.9 or later.', ob_get_clean() );
+		Plugin::load( '9.8.0' );
 
-		set_current_screen( 'dashboard' );
-		ob_start();
-		Lifecycle::render_notice();
-		$this->assertSame( '', ob_get_clean() );
+		$this->assertSame( 10, has_action( 'admin_notices', array( Lifecycle::class, 'render_notice' ) ) );
+		$this->assertFalse( has_filter( 'woocommerce_shipping_methods', array( ShippingMethod::class, 'register' ) ) );
+		$this->assertFalse( has_action( 'before_woocommerce_init', array( Plugin::class, 'declare_woocommerce_compatibility' ) ) );
+		$this->assertSame( $loaded, did_action( 'perfcsa_loaded' ) );
 	}
 
 	public function test_notice_text_on_plugins_screen_and_silent_elsewhere() {
@@ -123,11 +117,5 @@ class LifecycleTest extends WP_UnitTestCase {
 	private function cron_array(): array {
 		$cron = _get_cron_array();
 		return is_array( $cron ) ? $cron : array();
-	}
-
-	private function reset_boot(): void {
-		$prop = new \ReflectionProperty( Plugin::class, 'booted' );
-		$prop->setAccessible( true );
-		$prop->setValue( null, false );
 	}
 }

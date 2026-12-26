@@ -28,8 +28,17 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		self::load( defined( 'WC_VERSION' ) ? WC_VERSION : null );
+	}
+
+	/**
+	 * Wire the components for the WooCommerce version given. Split from boot() so tests can pass a version.
+	 *
+	 * @param string|null $woocommerce_version The active WooCommerce version, or null when it is absent.
+	 */
+	public static function load( ?string $woocommerce_version ): void {
 		// Below the minimum WooCommerce the plugin does not load: no method, field or display (SPEC §9).
-		if ( ! Lifecycle::woocommerce_ok( defined( 'WC_VERSION' ) ? WC_VERSION : null ) ) {
+		if ( ! Lifecycle::woocommerce_ok( $woocommerce_version ) ) {
 			add_action( 'admin_notices', array( Lifecycle::class, 'render_notice' ) );
 			return;
 		}
