@@ -41,7 +41,9 @@ final class Carriers {
 	 * @return array<int,array{key:string,name:string,enabled:bool}>
 	 */
 	public static function stored(): array {
-		$option = get_option( self::OPTION, null );
+		// Saved options are autoloaded, so one missing from the autoloaded set was never saved. Skipping
+		// get_option() then spares every front-end load the query a missing option costs (SPEC §10).
+		$option = array_key_exists( self::OPTION, wp_load_alloptions() ) ? get_option( self::OPTION, null ) : null;
 		$rows   = array();
 		if ( is_array( $option ) ) {
 			foreach ( $option as $row ) {
