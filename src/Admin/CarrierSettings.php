@@ -119,8 +119,24 @@ final class CarrierSettings {
 	 * @return array{rows:array<int,array{key:string,name:string,enabled:bool}>,errors:string[]}
 	 */
 	public static function merge( array $current, array $posted ): array {
-		$by_key = array();
-		$new    = array();
+		$split    = self::index_posted( $posted );
+		$updated  = self::update_existing( $current, $split['by_key'] );
+		$appended = self::add_new( $updated['rows'], $split['unkeyed'] );
+		return array(
+			'rows'   => $appended['rows'],
+			'errors' => array_values( array_merge( $updated['errors'], $appended['errors'] ) ),
+		);
+	}
+
+	/**
+	 * Split posted rows into those with a key (indexed by it) and those without (new carriers).
+	 *
+	 * @param array<mixed> $posted Posted rows.
+	 * @return array{by_key:array<string,array<mixed>>,unkeyed:array<int,array<mixed>>}
+	 */
+	private static function index_posted( array $posted ): array {
+		$by_key  = array();
+		$unkeyed = array();
 		foreach ( $posted as $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
@@ -129,29 +145,39 @@ final class CarrierSettings {
 			if ( '' !== $key ) {
 				$by_key[ $key ] = $row;
 			} else {
-				$new[] = $row;
+				$unkeyed[] = $row;
 			}
 		}
+		return array(
+			'by_key'  => $by_key,
+			'unkeyed' => $unkeyed,
+		);
+	}
 
+	/**
+	 * Apply posted rows to the stored ones. A starting carrier keeps its key, and a blank name keeps the old one.
+	 * A blank name on an added carrier removes it.
+	 *
+	 * @param array<int,array{key:string,name:string,enabled:bool}> $current Stored rows.
+	 * @param array<string,array<mixed>>                            $by_key  Posted rows by key.
+	 * @return array{rows:array<int,array{key:string,name:string,enabled:bool}>,errors:array<string,string>}
+	 */
+	private static function update_existing( array $current, array $by_key ): array {
 		$errors = array();
 		$rows   = array();
-		$added  = 0;
 		foreach ( $current as $old ) {
-			$is_start = isset( Carriers::DEFAULTS[ $old['key'] ] );
-			$added   += $is_start ? 0 : 1;
 			if ( ! isset( $by_key[ $old['key'] ] ) ) {
 				$rows[] = $old;
 				continue;
 			}
-			$row  = $by_key[ $old['key'] ];
-			$name = self::clean_name( $row['name'] ?? '' );
+			$row      = $by_key[ $old['key'] ];
+			$name     = self::clean_name( $row['name'] ?? '' );
+			$is_start = isset( Carriers::DEFAULTS[ $old['key'] ] );
 			if ( '' === $name ) {
-				if ( $is_start ) {
-					$name = $old['name'];
-				} else {
-					--$added;
+				if ( ! $is_start ) {
 					continue;
 				}
+				$name = $old['name'];
 			} elseif ( self::too_long( $name ) ) {
 				$errors['length'] = __( 'Carrier names can be up to 60 characters.', 'performant-customer-shipping-account' );
 				$name             = $old['name'];
@@ -162,8 +188,23 @@ final class CarrierSettings {
 				'enabled' => ! empty( $row['enabled'] ),
 			);
 		}
+		return array(
+			'rows'   => $rows,
+			'errors' => $errors,
+		);
+	}
 
-		foreach ( $new as $row ) {
+	/**
+	 * Append the posted new carriers as `custom-<slug>`, within the length and count limits.
+	 *
+	 * @param array<int,array{key:string,name:string,enabled:bool}> $rows Rows so far.
+	 * @param array<int,array<mixed>>                               $unkeyed Posted rows without a key.
+	 * @return array{rows:array<int,array{key:string,name:string,enabled:bool}>,errors:array<string,string>}
+	 */
+	private static function add_new( array $rows, array $unkeyed ): array {
+		$errors = array();
+		$added  = count( array_diff( array_column( $rows, 'key' ), array_keys( Carriers::DEFAULTS ) ) );
+		foreach ( $unkeyed as $row ) {
 			$name = self::clean_name( $row['name'] ?? '' );
 			if ( '' === $name ) {
 				continue;
@@ -183,7 +224,7 @@ final class CarrierSettings {
 		}
 		return array(
 			'rows'   => $rows,
-			'errors' => array_values( $errors ),
+			'errors' => $errors,
 		);
 	}
 
