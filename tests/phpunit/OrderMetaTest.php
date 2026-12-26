@@ -7,6 +7,8 @@
 
 namespace Performant\CustomerShippingAccount\Tests;
 
+use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
+use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\CustomerShippingAccount\OrderMeta;
 use WP_UnitTestCase;
 
@@ -20,6 +22,63 @@ class OrderMetaTest extends WP_UnitTestCase {
 		'carrier_name'   => 'UPS',
 		'account_number' => 'A1-2345',
 	);
+
+	private const HPOS_OPTIONS = array(
+		'woocommerce_custom_orders_table_enabled',
+		'woocommerce_custom_orders_table_data_sync_enabled',
+	);
+
+	/**
+	 * The HPOS option values before the test, restored in tear_down().
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $hpos_before = array();
+
+	public function set_up() {
+		parent::set_up();
+		foreach ( self::HPOS_OPTIONS as $option ) {
+			$this->hpos_before[ $option ] = get_option( $option );
+		}
+	}
+
+	public function tear_down() {
+		// WooCommerce refuses to change the orders table while orders are unsynced, so delete them first.
+		foreach ( wc_get_orders( array( 'limit' => -1 ) ) as $order ) {
+			$order->delete( true );
+		}
+		foreach ( $this->hpos_before as $option => $value ) {
+			if ( false === $value ) {
+				delete_option( $option );
+			} else {
+				update_option( $option, $value );
+			}
+		}
+		parent::tear_down();
+	}
+
+	/**
+	 * Data for the storage tests: HPOS on (custom order tables) and off (posts table).
+	 *
+	 * @return array<string,array{bool}>
+	 */
+	public function hpos(): array {
+		return array(
+			'on'  => array( true ),
+			'off' => array( false ),
+		);
+	}
+
+	/**
+	 * Switch WooCommerce's order storage without syncing the two tables.
+	 *
+	 * @param bool $on Whether HPOS is on.
+	 */
+	private function use_hpos( bool $on ): void {
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
+		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
+		update_option( 'woocommerce_custom_orders_table_enabled', $on ? 'yes' : 'no' );
+	}
 
 	/**
 	 * Build a saved order with one shipping item.
@@ -45,11 +104,21 @@ class OrderMetaTest extends WP_UnitTestCase {
 		return wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' );
 	}
 
-	public function test_apply_save_and_read_back() {
+	/**
+	 * Save and read back the keys with HPOS on and off.
+	 *
+	 * @dataProvider hpos
+	 * @param bool $hpos Whether HPOS is on.
+	 */
+	public function test_apply_save_and_read_back( bool $hpos ) {
+		$this->use_hpos( $hpos );
+		$this->assertSame( $hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+
 		$order = $this->order();
 		OrderMeta::apply( $order, self::VALUES );
 		$order->save();
 
+		wp_cache_flush();
 		$fresh = wc_get_order( $order->get_id() );
 		$this->assertSame( 'ups', $fresh->get_meta( OrderMeta::CARRIER ) );
 		$this->assertSame( 'UPS', $fresh->get_meta( OrderMeta::CARRIER_NAME ) );
@@ -57,22 +126,43 @@ class OrderMetaTest extends WP_UnitTestCase {
 		$this->assertSame( self::VALUES, OrderMeta::get( $fresh ) );
 	}
 
-	public function test_apply_does_nothing_for_another_method() {
+	/**
+	 * Nothing is saved for an order without our method, with HPOS on and off.
+	 *
+	 * @dataProvider hpos
+	 * @param bool $hpos Whether HPOS is on.
+	 */
+	public function test_apply_does_nothing_for_another_method( bool $hpos ) {
+		$this->use_hpos( $hpos );
+		$this->assertSame( $hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+
 		$order = $this->order( 'flat_rate' );
 		OrderMeta::apply( $order, self::VALUES );
 		$order->save();
 
-		$this->assertSame( array(), OrderMeta::get( wc_get_order( $order->get_id() ) ) );
-		$this->assertSame( '', wc_get_order( $order->get_id() )->get_meta( OrderMeta::CARRIER ) );
+		wp_cache_flush();
+		$fresh = wc_get_order( $order->get_id() );
+		$this->assertSame( array(), OrderMeta::get( $fresh ) );
+		$this->assertSame( '', $fresh->get_meta( OrderMeta::CARRIER ) );
 	}
 
-	public function test_clear_removes_the_keys() {
+	/**
+	 * The keys are removed, with HPOS on and off.
+	 *
+	 * @dataProvider hpos
+	 * @param bool $hpos Whether HPOS is on.
+	 */
+	public function test_clear_removes_the_keys( bool $hpos ) {
+		$this->use_hpos( $hpos );
+		$this->assertSame( $hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+
 		$order = $this->order();
 		OrderMeta::apply( $order, self::VALUES );
 		$order->save();
 		OrderMeta::clear( $order );
 		$order->save();
 
+		wp_cache_flush();
 		$fresh = wc_get_order( $order->get_id() );
 		$this->assertSame( array(), OrderMeta::get( $fresh ) );
 		$this->assertSame( '', $fresh->get_meta( OrderMeta::CARRIER_NAME ) );
