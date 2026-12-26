@@ -124,3 +124,26 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		return false;
 	}
 }
+
+if ( ! function_exists( 'wc_get_template' ) ) {
+	/**
+	 * WooCommerce template loader, as we call it. Never loaded at runtime.
+	 *
+	 * @param string               $template_name Template.
+	 * @param array<string,mixed>  $args          Variables for the template.
+	 * @param string               $template_path Theme folder.
+	 * @param string               $default_path  Plugin folder.
+	 */
+	function wc_get_template( $template_name, $args = array(), $template_path = '', $default_path = '' ): void {} // phpcs:ignore Universal.Files.SeparateFunctionsFromOO
+}
+
+if ( ! function_exists( 'is_wc_endpoint_url' ) ) {
+	/**
+	 * Whether the page is a WooCommerce endpoint. Never loaded at runtime.
+	 *
+	 * @param string|false $endpoint Endpoint.
+	 */
+	function is_wc_endpoint_url( $endpoint = false ): bool { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO
+		return false;
+	}
+}
