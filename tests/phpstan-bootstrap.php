@@ -94,6 +94,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 		/** @param string $key Key. */
 		public function delete_meta_data( $key ): void {}
 
+		public function save(): int {
+			return 0;
+		}
+
 		/**
 		 * @param string $note          Note.
 		 * @param int    $is_customer   Customer note.
@@ -145,5 +149,16 @@ if ( ! function_exists( 'is_wc_endpoint_url' ) ) {
 	 */
 	function is_wc_endpoint_url( $endpoint = false ): bool { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO
 		return false;
+	}
+}
+
+if ( ! function_exists( 'wc_get_page_screen_id' ) ) {
+	/**
+	 * The screen id of a WooCommerce page, as we call it. Never loaded at runtime.
+	 *
+	 * @param string $page Page name.
+	 */
+	function wc_get_page_screen_id( $page ): string { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO
+		return '';
 	}
 }

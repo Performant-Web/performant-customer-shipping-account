@@ -23,7 +23,7 @@ final class BlockCheckout {
 	/**
 	 * Prefix of the meta key WooCommerce stores an order-location field under.
 	 */
-	private const STORED = '_wc_other/';
+	public const STORED = '_wc_other/';
 
 	/**
 	 * Hook the registration, validation and saving.

@@ -58,6 +58,7 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			Admin\CarrierSettings::register();
+			Admin\OrderScreen::register();
 		}
 
 		/**
