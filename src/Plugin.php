@@ -28,6 +28,14 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// Below the minimum WooCommerce the plugin does not load: no method, field or display (SPEC §9).
+		if ( ! Lifecycle::woocommerce_ok( defined( 'WC_VERSION' ) ? WC_VERSION : null ) ) {
+			add_action( 'admin_notices', array( Lifecycle::class, 'render_notice' ) );
+			return;
+		}
+
+		Lifecycle::register();
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
