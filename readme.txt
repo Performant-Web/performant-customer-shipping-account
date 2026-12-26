@@ -17,3 +17,4 @@ Performant Customer Shipping Account for WooCommerce is in development and not y
 
 = 0.1.0 =
 * In development.
+* Privacy: WooCommerce's order exporter lists the carrier and account number; its eraser removes them.
