@@ -55,6 +55,7 @@ final class Plugin {
 		Checkout\BlockCheckout::register();
 		ServerCheck::register();
 		Display::register();
+		Privacy::register();
 
 		if ( is_admin() ) {
 			Admin\CarrierSettings::register();
