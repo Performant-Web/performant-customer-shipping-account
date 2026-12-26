@@ -104,11 +104,16 @@ final class ServerCheck {
 
 		$fields = $request['additional_fields'];
 		$fields = is_array( $fields ) ? $fields : array();
+		// The checkout block keeps order fields in the draft order and may leave them out of the final request;
+		// WooCommerce has already stored whatever it was sent in `_wc_other/…` meta by now.
+		$value  = static function ( string $id ) use ( $fields, $order ) {
+			return $fields[ $id ] ?? $order->get_meta( '_wc_other/' . $id );
+		};
 		$result = AccountNumber::validate(
 			array(
-				'carrier'        => $fields['performant-csa/carrier'] ?? '',
-				'carrier_name'   => $fields['performant-csa/carrier-other'] ?? '',
-				'account_number' => $fields['performant-csa/account-number'] ?? '',
+				'carrier'        => $value( 'performant-csa/carrier' ),
+				'carrier_name'   => $value( 'performant-csa/carrier-other' ),
+				'account_number' => $value( 'performant-csa/account-number' ),
 			)
 		);
 		if ( $result['errors'] ) {

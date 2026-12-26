@@ -43,6 +43,7 @@ final class Plugin {
 
 		OrderMeta::register();
 		Checkout\ClassicCheckout::register();
+		Checkout\BlockCheckout::register();
 		ServerCheck::register();
 
 		if ( is_admin() ) {
