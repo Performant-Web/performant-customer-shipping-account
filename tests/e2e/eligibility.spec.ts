@@ -7,8 +7,11 @@ import { submitLoginForm } from './utils/login';
 // classic checkout's rate calculation both end up in.
 const RATE = 'perfcsa_account';
 const PASSWORD = 'Passw0rd!perfcsa';
+const TITLE = 'My account';
 
-async function rateIds( request: APIRequestContext, productId: number ): Promise< string[] > {
+type Rate = { rate_id: string; name: string };
+
+async function rates( request: APIRequestContext, productId: number ): Promise< Rate[] > {
 	const home = await request.get( '/?rest_route=/wc/store/v1/cart' );
 	const nonce = home.headers().nonce ?? home.headers()[ 'x-wc-store-api-nonce' ] ?? '';
 	await request.post( '/?rest_route=/wc/store/v1/cart/add-item', {
@@ -20,19 +23,43 @@ async function rateIds( request: APIRequestContext, productId: number ): Promise
 		data: { shipping_address: { country: 'US', state: 'CA', postcode: '90210', city: 'LA', address_1: '1 Main' } },
 	} );
 	const cart = await ( await request.get( '/?rest_route=/wc/store/v1/cart' ) ).json();
-	return ( cart.shipping_rates ?? [] ).flatMap( ( p: any ) => p.shipping_rates.map( ( r: any ) => r.rate_id ) );
+	return ( cart.shipping_rates ?? [] ).flatMap( ( p: any ) => p.shipping_rates.map( ( r: any ) => ( { rate_id: r.rate_id, name: r.name } ) ) );
 }
 
 test.describe( 'Eligibility', () => {
 	let requestUtils: RequestUtils;
+	let adminId: number;
 	let productId: number;
+	let zoneId: number;
 	let instanceId: number;
+
+	// Fixed logins, so a run that died half way leaves nothing that breaks the next one.
+	const loginFor = ( role: string ) => `perfcsa-e2e-${ role }`;
+
+	async function removeUsers( login: string ): Promise< void > {
+		const found = await requestUtils.rest< any[] >( {
+			method: 'GET',
+			path: '/wp/v2/users',
+			params: { search: login, context: 'edit' },
+		} );
+		for ( const user of found.filter( ( u ) => u.username === login ) ) {
+			await requestUtils.rest( {
+				method: 'DELETE',
+				path: `/wp/v2/users/${ user.id }`,
+				params: { force: true, reassign: adminId },
+			} );
+		}
+	}
 
 	test.beforeAll( async ( {}, testInfo ) => {
 		requestUtils = await RequestUtils.setup( {
 			baseURL: testInfo.project.use.baseURL,
 			user: { username: process.env.WP_USERNAME ?? 'admin', password: process.env.WP_PASSWORD ?? 'password' },
 		} );
+		adminId = ( await requestUtils.rest< any >( { method: 'GET', path: '/wp/v2/users/me' } ) ).id;
+		await removeUsers( loginFor( 'customer' ) );
+		await removeUsers( loginFor( 'subscriber' ) );
+
 		const product = await requestUtils.rest< any >( {
 			method: 'POST',
 			path: '/wc/v3/products',
@@ -40,20 +67,29 @@ test.describe( 'Eligibility', () => {
 		} );
 		productId = product.id;
 		const zone = await requestUtils.rest< any >( { method: 'POST', path: '/wc/v3/shipping/zones', data: { name: 'Eligibility' } } );
+		zoneId = zone.id;
 		const method = await requestUtils.rest< any >( {
 			method: 'POST',
 			path: `/wc/v3/shipping/zones/${ zone.id }/methods`,
-			data: { method_id: RATE, settings: { title: 'My account', mode: 'roles', roles: [ 'customer' ] } },
+			data: { method_id: RATE, settings: { title: TITLE, mode: 'roles', roles: [ 'customer' ] } },
 		} );
 		instanceId = method.id;
 	} );
 
-	test( 'a guest does not see the method', async ( { request } ) => {
-		expect( await rateIds( request, productId ) ).not.toContain( `${ RATE }:${ instanceId }` );
+	test.afterAll( async () => {
+		await removeUsers( loginFor( 'customer' ) );
+		await removeUsers( loginFor( 'subscriber' ) );
+		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/shipping/zones/${ zoneId }`, params: { force: true } } );
+		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/products/${ productId }`, params: { force: true } } );
 	} );
 
-	async function ratesFor( browser: Browser, role: string ): Promise< string[] > {
-		const login = `${ role }${ Date.now() }`;
+	test( 'a guest does not see the method', async ( { request } ) => {
+		const ids = ( await rates( request, productId ) ).map( ( r ) => r.rate_id );
+		expect( ids ).not.toContain( `${ RATE }:${ instanceId }` );
+	} );
+
+	async function ratesFor( browser: Browser, role: string ): Promise< Rate[] > {
+		const login = loginFor( role );
 		await requestUtils.rest( {
 			method: 'POST',
 			path: '/wp/v2/users',
@@ -61,16 +97,20 @@ test.describe( 'Eligibility', () => {
 		} );
 		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		await submitLoginForm( await context.newPage(), login, PASSWORD );
-		const ids = await rateIds( context.request, productId );
+		const found = await rates( context.request, productId );
 		await context.close();
-		return ids;
+		return found;
 	}
 
 	test( 'a user without the chosen role does not see it', async ( { browser } ) => {
-		expect( await ratesFor( browser, 'subscriber' ) ).not.toContain( `${ RATE }:${ instanceId }` );
+		const ids = ( await ratesFor( browser, 'subscriber' ) ).map( ( r ) => r.rate_id );
+		expect( ids ).not.toContain( `${ RATE }:${ instanceId }` );
 	} );
 
-	test( 'a user with the chosen role sees it', async ( { browser } ) => {
-		expect( await ratesFor( browser, 'customer' ) ).toContain( `${ RATE }:${ instanceId }` );
+	test( 'a user with the chosen role sees it, with the instance title', async ( { browser } ) => {
+		const found = await ratesFor( browser, 'customer' );
+		const ours = found.find( ( r ) => r.rate_id === `${ RATE }:${ instanceId }` );
+		expect( ours, 'rate offered to the chosen role' ).toBeDefined();
+		expect( ours?.name ).toBe( TITLE );
 	} );
 } );

@@ -22,14 +22,38 @@ class TotalsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Our rate, as the cart gets it: the method's own calculate_shipping() for a customer it allows.
+	 *
+	 * @return \WC_Shipping_Rate
+	 */
+	private function our_rate(): \WC_Shipping_Rate {
+		$zone = new \WC_Shipping_Zone();
+		$zone->set_zone_name( 'Everywhere' );
+		$zone->save();
+		$id = $zone->add_shipping_method( ShippingMethod::ID );
+		update_option(
+			'woocommerce_perfcsa_account_' . $id . '_settings',
+			array(
+				'mode'  => 'roles',
+				'roles' => array( 'customer' ),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+
+		$method        = new ShippingMethod( $id );
+		$method->rates = array();
+		$method->calculate_shipping( array() );
+		return array_values( $method->rates )[0];
+	}
+
+	/**
 	 * Build an order with one taxed product and the given shipping rate.
 	 *
-	 * @param string $method_id   Rate id.
-	 * @param int    $instance_id Instance id.
-	 * @param bool   $taxes       Whether tax is on.
+	 * @param \WC_Shipping_Rate $rate  The shipping rate.
+	 * @param bool              $taxes Whether tax is on.
 	 * @return \WC_Order
 	 */
-	private function order( string $method_id, int $instance_id, bool $taxes ): \WC_Order {
+	private function order( \WC_Shipping_Rate $rate, bool $taxes ): \WC_Order {
 		$order = wc_create_order();
 		$item  = new \WC_Order_Item_Product();
 		$item->set_props(
@@ -42,7 +66,6 @@ class TotalsTest extends WP_UnitTestCase {
 		);
 		$order->add_item( $item );
 
-		$rate = new \WC_Shipping_Rate( $method_id . ':' . $instance_id, 'Ship', 0, array(), $method_id, $instance_id );
 		$ship = new \WC_Order_Item_Shipping();
 		$ship->set_shipping_rate( $rate );
 		$order->add_item( $ship );
@@ -89,8 +112,13 @@ class TotalsTest extends WP_UnitTestCase {
 			)
 		);
 
-		$ours = $this->order( ShippingMethod::ID, 5, 'yes' === $taxes );
-		$free = $this->order( 'free_shipping', 5, 'yes' === $taxes );
+		$ours_rate = $this->our_rate();
+		$this->assertSame( '0', wc_format_decimal( $ours_rate->get_cost() ) );
+		$this->assertSame( array(), $ours_rate->get_taxes() );
+
+		$free_rate = new \WC_Shipping_Rate( 'free_shipping:5', 'Free', 0, array(), 'free_shipping', 5 );
+		$ours      = $this->order( $ours_rate, 'yes' === $taxes );
+		$free      = $this->order( $free_rate, 'yes' === $taxes );
 
 		$this->assertSame( $this->figures( $free ), $this->figures( $ours ) );
 		$line = array_values( $ours->get_items( 'shipping' ) )[0];
