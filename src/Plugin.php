@@ -39,6 +39,8 @@ final class Plugin {
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
+		add_filter( 'woocommerce_shipping_methods', array( ShippingMethod::class, 'register' ) );
+
 		if ( is_admin() ) {
 			Admin\CarrierSettings::register();
 		}
