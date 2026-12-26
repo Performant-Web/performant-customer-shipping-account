@@ -168,6 +168,7 @@ v1 is done when every box is checked. *The method* is Ship on my carrier account
 | Per-instance settings: `title`, `mode`, `roles` | WooCommerce's instance option `woocommerce_perfcsa_account_<n>_settings` | "Ship on my carrier account", roles, none | yes, with the zone method rows of `perfcsa_account` |
 | An order's carrier key, carrier name, account number | order meta `_perfcsa_carrier`, `_perfcsa_carrier_name`, `_perfcsa_account_number` (HPOS or classic) | none | **no**, unless the owner ticks "Also remove shipping accounts from orders" (§14) |
 | WooCommerce's own copy for block orders | order meta `_wc_other/performant-csa/<field>` (written by WooCommerce) | none | as the row above |
+| Owner's choice to remove order data | option `perfcsa_remove_order_data` (`yes`/`no`, autoload off; read only at uninstall) | `no` | yes |
 | Schema version | option `perfcsa_db_version` | set on activation | yes |
 
 No custom table, no transient, no log.

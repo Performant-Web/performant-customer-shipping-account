@@ -116,4 +116,5 @@ Templates, loaded with `wc_get_template()`, can be overridden by copying them to
 * New: carrier and account number on the order screen (editable by staff), in the New order email, on the order-received page and in the My Account order view.
 * New: public function `perfcsa_get_shipping_account()`, filters and meta keys for other plugins.
 * New: WooCommerce personal-data exporter and eraser cover the account number.
+* New: "Also remove shipping accounts from orders" setting; when ticked, deleting the plugin removes the carrier and account number from orders.
 * Compatible with HPOS and block checkout; per-site on multisite.

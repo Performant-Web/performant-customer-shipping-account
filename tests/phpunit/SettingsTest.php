@@ -131,4 +131,18 @@ class SettingsTest extends WP_UnitTestCase {
 		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Carriers::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$this->assertContains( $autoload, wp_autoload_values_to_autoload() );
 	}
+
+	public function test_remove_order_data_box_is_off_by_default_and_saves_yes_without_autoload() {
+		$fields = array_column( CarrierSettings::settings( array(), CarrierSettings::SECTION ), null, 'id' );
+		$field  = $fields[ \Performant\CustomerShippingAccount\Lifecycle::OPTION_REMOVE_ORDER_DATA ];
+		$this->assertSame( 'checkbox', $field['type'] );
+		$this->assertSame( 'no', get_option( $field['id'], $field['default'] ) );
+
+		$_POST[ $field['id'] ] = '1';
+		\WC_Admin_Settings::save_fields( array( $field ) );
+		$this->assertSame( 'yes', get_option( $field['id'] ) );
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $field['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertNotContains( $autoload, wp_autoload_values_to_autoload() );
+	}
 }

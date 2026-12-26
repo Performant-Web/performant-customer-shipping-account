@@ -122,4 +122,94 @@ class UninstallTest extends WP_UnitTestCase {
 			restore_current_blog();
 		}
 	}
+
+	/**
+	 * Create orders carrying our keys, the block copy and other meta.
+	 *
+	 * @param int $count How many.
+	 * @return int[] Order ids.
+	 */
+	private function orders_with_our_meta( int $count ): array {
+		$ids = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$order = wc_create_order();
+			$order->update_meta_data( Lifecycle::META_CARRIER, 'ups' );
+			$order->update_meta_data( Lifecycle::META_CARRIER_NAME, 'UPS' );
+			$order->update_meta_data( Lifecycle::META_ACCOUNT_NUMBER, 'A1234' );
+			$order->update_meta_data( Lifecycle::META_BLOCKS_PREFIX . 'carrier', 'ups' );
+			$order->update_meta_data( '_other_plugin', 'keep' );
+			$order->save();
+			$ids[] = $order->get_id();
+		}
+		return $ids;
+	}
+
+	/**
+	 * Count our meta rows in both meta tables.
+	 */
+	private function our_meta_rows(): int {
+		global $wpdb;
+		$like  = $wpdb->esc_like( Lifecycle::META_BLOCKS_PREFIX ) . '%';
+		$total = 0;
+		foreach ( array( $wpdb->postmeta, $wpdb->prefix . 'wc_orders_meta' ) as $table ) {
+			$wpdb->suppress_errors( true );
+			$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE meta_key LIKE %s OR meta_key LIKE %s", '\\_perfcsa\\_%', $like ) ); // phpcs:ignore WordPress.DB
+			$wpdb->suppress_errors( false );
+			$total += (int) $count; // A missing table (no HPOS) counts as none.
+		}
+		return $total;
+	}
+
+	public function test_box_ticked_removes_our_order_meta_in_batches() {
+		$ids = $this->orders_with_our_meta( 450 );
+		update_option( Lifecycle::OPTION_REMOVE_ORDER_DATA, 'yes', false );
+		$this->assertGreaterThan( 0, $this->our_meta_rows() );
+		$batches = 0;
+		add_action(
+			'perfcsa_uninstall_batch',
+			static function () use ( &$batches ) {
+				++$batches;
+			}
+		);
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( 0, $this->our_meta_rows() );
+		$this->assertSame( 3, $batches );
+		$this->assertFalse( get_option( Lifecycle::OPTION_REMOVE_ORDER_DATA ) );
+		$fresh = wc_get_order( $ids[0] );
+		$this->assertSame( 'keep', $fresh->get_meta( '_other_plugin' ) );
+		$this->assertSame( '', $fresh->get_meta( Lifecycle::META_ACCOUNT_NUMBER ) );
+	}
+
+	public function test_box_no_or_absent_keeps_order_meta() {
+		$this->orders_with_our_meta( 2 );
+		$before = $this->our_meta_rows();
+		Lifecycle::uninstall();
+		$this->assertSame( $before, $this->our_meta_rows() );
+		update_option( Lifecycle::OPTION_REMOVE_ORDER_DATA, 'no', false );
+		Lifecycle::uninstall();
+		$this->assertSame( $before, $this->our_meta_rows() );
+	}
+
+	public function test_multisite_box_on_site_a_only() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$site_b = self::factory()->blog->create();
+		$site_a = get_current_blog_id();
+		$rows   = array();
+		foreach ( array( $site_a, $site_b ) as $site ) {
+			switch_to_blog( $site );
+			add_post_meta( self::factory()->post->create(), Lifecycle::META_ACCOUNT_NUMBER, 'A1' );
+			if ( $site === $site_a ) {
+				update_option( Lifecycle::OPTION_REMOVE_ORDER_DATA, 'yes', false );
+			}
+			Lifecycle::uninstall();
+			$rows[ $site ] = $this->our_meta_rows();
+			restore_current_blog();
+		}
+		$this->assertSame( 0, $rows[ $site_a ] );
+		$this->assertGreaterThan( 0, $rows[ $site_b ] );
+	}
 }

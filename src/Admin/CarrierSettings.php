@@ -8,6 +8,7 @@
 namespace Performant\CustomerShippingAccount\Admin;
 
 use Performant\CustomerShippingAccount\Carriers;
+use Performant\CustomerShippingAccount\Lifecycle;
 
 /**
  * Edits the carrier list through WooCommerce's own settings screen, so its capability and nonce checks apply.
@@ -61,6 +62,15 @@ final class CarrierSettings {
 			array(
 				'type' => 'sectionend',
 				'id'   => 'perfcsa_carriers_title',
+			),
+			array(
+				'title'    => __( 'Uninstall', 'performant-customer-shipping-account' ),
+				'desc'     => __( 'Also remove shipping accounts from orders', 'performant-customer-shipping-account' ),
+				'desc_tip' => __( 'When the plugin is deleted. Shipping lines and totals stay.', 'performant-customer-shipping-account' ),
+				'id'       => Lifecycle::OPTION_REMOVE_ORDER_DATA,
+				'type'     => 'checkbox',
+				'default'  => 'no',
+				'autoload' => false,
 			),
 		);
 	}
