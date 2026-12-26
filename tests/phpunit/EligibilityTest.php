@@ -8,6 +8,7 @@
 namespace Performant\CustomerShippingAccount\Tests;
 
 use Performant\CustomerShippingAccount\Eligibility;
+use Performant\CustomerShippingAccount\ShippingMethod;
 use WP_UnitTestCase;
 
 /**
@@ -166,5 +167,50 @@ class EligibilityTest extends WP_UnitTestCase {
 			restore_current_blog();
 			remove_role( 'wholesale_customer' );
 		}
+	}
+
+	public function test_two_instances_in_one_zone_with_different_roles_each_admit_only_their_role() {
+		add_role( 'wholesale', 'Wholesale' );
+		add_role( 'dealer', 'Dealer' );
+		$zone = new \WC_Shipping_Zone();
+		$zone->set_zone_name( 'Twice' );
+		$zone->save();
+		$one = $zone->add_shipping_method( ShippingMethod::ID );
+		$two = $zone->add_shipping_method( ShippingMethod::ID );
+		update_option(
+			'woocommerce_perfcsa_account_' . $one . '_settings',
+			array(
+				'mode'  => 'roles',
+				'roles' => array( 'wholesale' ),
+			)
+		);
+		update_option(
+			'woocommerce_perfcsa_account_' . $two . '_settings',
+			array(
+				'mode'  => 'roles',
+				'roles' => array( 'dealer' ),
+			)
+		);
+
+		$rates = static function () use ( $one, $two ): array {
+			$ids = array();
+			foreach ( array( $one, $two ) as $instance ) {
+				$method        = new ShippingMethod( $instance );
+				$method->rates = array();
+				$method->calculate_shipping( array() );
+				$ids = array_merge( $ids, array_keys( $method->rates ) );
+			}
+			return $ids;
+		};
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'wholesale' ) ) );
+		$this->assertSame( array( 'perfcsa_account:' . $one ), $rates() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'dealer' ) ) );
+		$this->assertSame( array( 'perfcsa_account:' . $two ), $rates() );
+
+		wp_set_current_user( 0 );
+		remove_role( 'wholesale' );
+		remove_role( 'dealer' );
 	}
 }

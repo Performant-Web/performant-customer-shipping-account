@@ -51,9 +51,10 @@ class TotalsTest extends WP_UnitTestCase {
 	 *
 	 * @param \WC_Shipping_Rate $rate  The shipping rate.
 	 * @param bool              $taxes Whether tax is on.
+	 * @param string            $coupon A coupon code to apply, or ''.
 	 * @return \WC_Order
 	 */
-	private function order( \WC_Shipping_Rate $rate, bool $taxes ): \WC_Order {
+	private function order( \WC_Shipping_Rate $rate, bool $taxes, string $coupon = '' ): \WC_Order {
 		$order = wc_create_order();
 		$item  = new \WC_Order_Item_Product();
 		$item->set_props(
@@ -72,6 +73,9 @@ class TotalsTest extends WP_UnitTestCase {
 
 		$order->set_billing_country( 'US' );
 		$order->set_billing_state( 'CA' );
+		if ( '' !== $coupon ) {
+			$order->apply_coupon( $coupon );
+		}
 		$order->calculate_totals( $taxes );
 		return $order;
 	}
@@ -124,6 +128,38 @@ class TotalsTest extends WP_UnitTestCase {
 		$line = array_values( $ours->get_items( 'shipping' ) )[0];
 		$this->assertSame( '0', wc_format_decimal( $line->get_total() ) );
 		$this->assertSame( '0', wc_format_decimal( $line->get_total_tax() ) );
+	}
+
+	public function test_free_shipping_coupon_changes_nothing_beside_our_method() {
+		update_option( 'woocommerce_calc_taxes', 'yes' );
+		\WC_Tax::_insert_tax_rate(
+			array(
+				'tax_rate_country'  => 'US',
+				'tax_rate_state'    => 'CA',
+				'tax_rate'          => '10.0000',
+				'tax_rate_name'     => 'Tax',
+				'tax_rate_priority' => 1,
+				'tax_rate_shipping' => 1,
+			)
+		);
+		$coupon = new \WC_Coupon();
+		$coupon->set_code( 'freeship' );
+		$coupon->set_discount_type( 'fixed_cart' );
+		$coupon->set_amount( 0 );
+		$coupon->set_free_shipping( true );
+		$coupon->save();
+
+		$ours_rate = $this->our_rate();
+		$free_rate = new \WC_Shipping_Rate( 'free_shipping:5', 'Free', 0, array(), 'free_shipping', 5 );
+		$ours      = $this->order( $ours_rate, true, 'freeship' );
+		$free      = $this->order( $free_rate, true, 'freeship' );
+
+		$this->assertSame( $this->figures( $free ), $this->figures( $ours ) );
+		$this->assertSame( wc_format_decimal( $free->get_discount_total() ), wc_format_decimal( $ours->get_discount_total() ) );
+		$line = array_values( $ours->get_items( 'shipping' ) )[0];
+		$this->assertSame( '0', wc_format_decimal( $line->get_total() ) );
+		$this->assertSame( '0', wc_format_decimal( $line->get_total_tax() ) );
+		$this->assertGreaterThanOrEqual( 0, (float) $ours->get_total() );
 	}
 
 	public function provide_settings(): array {
