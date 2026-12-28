@@ -30,9 +30,14 @@ test.describe( 'Forged checkout requests', () => {
 	const rateId = () => `perfcsa_account:${ instanceId }`;
 
 	test.beforeAll( () => {
+		// The fixture needs WooCommerce loaded. The stack's PHPUnit step reinstalls the tests site, which can leave it
+		// inactive, so activate it first (a no-op when it is already active; wpCli() never throws).
+		wpCli( 'plugin activate woocommerce' );
 		// WP-CLI, not the REST session: the cart cookies below must never reach the shared admin state.
 		const out = wpCli( `eval-file wp-content/plugins/${ PLUGIN_DIR }/tests/e2e/fixtures/forged-setup.php` );
-		( { product: productId, instance: instanceId, checkout: checkoutUrl } = JSON.parse( out.slice( out.indexOf( '{' ) ) ) );
+		const setup = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+		expect( setup.error, 'forged-setup.php needs WooCommerce active' ).toBeUndefined();
+		( { product: productId, instance: instanceId, checkout: checkoutUrl } = setup );
 	} );
 
 	/** The orders whose status is not checkout-draft (ids and statuses); the list must not change on a refusal. */
