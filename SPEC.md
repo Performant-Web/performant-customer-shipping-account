@@ -101,6 +101,7 @@ All of it free. No trialware in the WordPress.org build.
 | A public function, filter and documented meta keys for packing slips and other plugins | yes |
 | WooCommerce personal-data exporter and eraser for the number | yes |
 | HPOS, block checkout and multisite | yes |
+| "Also remove shipping accounts from orders" tick box (off by default): when the plugin is deleted, its order data is removed too (§14) | yes |
 
 **Not doing (v1), and why:**
 - Checking a number's format per carrier or against the carrier: one check (characters and length) fits every carrier; carrier rules change and are not public in one place.
@@ -135,7 +136,7 @@ v1 is done when every box is checked. *The method* is Ship on my carrier account
    - [ ] Given the browser's script is blocked on classic checkout, then the fields are shown with the hint "Only if you ship on your own carrier account" and the server still requires them only for the method.
 3. **F3: Where the carrier and number are shown.**
    - [ ] Given a placed order, then the admin order screen has a box "Customer shipping account" with carrier and number; the store's New order email shows "Ship on customer's account: UPS, account 123-ABC"; the order-received page and the buyer's My Account order view show the same line, escaped, once each.
-   - [ ] Given the customer's order emails (processing, completed, on hold, invoice), then the number does not appear in them; the carrier name may.
+   - [ ] Given the customer's order emails (processing, completed, on hold, invoice), then neither the number nor the carrier appears in them.
    - [ ] Given another customer, then they cannot see the line (WooCommerce's own order-view check).
    - [ ] Given an order that did not use the method, then no line appears anywhere.
 4. **F4: Staff edit and other plugins read.**
@@ -238,7 +239,7 @@ Time budgets are recorded in the nightly run and the release check, not a PR gat
 | Must never 2 | PHPUnit `NoNetworkTest` | a static scan and a run with the HTTP API blocked find no outbound call |
 | Must never 7 | budget test | §10 page-load budget |
 | §13 | PHPUnit `PrivacyTest` | export lists carrier and number; erase removes our keys and WooCommerce's `_wc_other/performant-csa/*` copies |
-| §14 | PHPUnit `LifecycleTest` | activation below WooCommerce 9.9.0 refused; uninstall with and without the remove box |
+| §14 | PHPUnit `LifecycleTest` | the plugin does not load below WooCommerce 9.9.0 and shows the notice; activation stores only the schema version; uninstall with and without the remove box |
 
 Edge cases to test: a zone with the method twice (two instances, different roles); a cart where shipping is recalculated after the address changes zone; a coupon for free shipping alongside our method; local pickup chosen (fields hidden); an admin-created order (no fields required, staff may add them in F4); a refund; a customer deleted after ordering; HPOS on and off; the plugin network-activated; a theme overriding the template; a number pasted with a leading space.
 
@@ -251,8 +252,8 @@ Edge cases to test: a zone with the method twice (two instances, different roles
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-- **Install / activation:** checks WordPress, PHP and WooCommerce ≥ 9.9.0; if not met, a notice on the Plugins screen and a clean stop. Nothing is added to any zone.
-- **Upgrade:** `perfcsa_db_version` compared on load; no migration in v0.1; settings are never reset.
+- **Install / activation:** activation stores the schema version only and adds nothing to any zone. On each load the plugin checks WordPress, PHP and WooCommerce ≥ 9.9.0; if one is not met, the plugin shows a notice on the Plugins screen and does not load (no method, field or display).
+- **Upgrade:** `perfcsa_db_version` compared on each admin page load; no migration in v0.1; settings are never reset.
 - **Deactivate:** the method disappears from checkout (WooCommerce skips an unknown method); orders keep their data; zone rows stay, so reactivating restores the method.
 - **Uninstall:** removes `perfcsa_carriers`, `perfcsa_db_version`, every `perfcsa_account` row in the zones and its instance options. Order data stays (shipping records) unless "Also remove shipping accounts from orders" was ticked on the plugin's settings section; then our keys and the `_wc_other/performant-csa/*` copies are removed in batches of 200 orders. Multisite: per site.
 
