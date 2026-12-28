@@ -37,7 +37,7 @@ Deleting the plugin runs `uninstall.php` on each site of a multisite network. Fo
 
 Order shipping lines and totals are never changed. Order data stays unless the tick box was on, so back up first if you might want it later.
 
-If WooCommerce is already removed when the plugin is deleted, the zone and order steps find no tables and are skipped; the options are still removed.
+If WooCommerce is already removed when the plugin is deleted, the zone rows find no table and are skipped, and the options are still removed. Order meta is still removed from the posts meta table if the tick box was on, because that table always exists.
 
 ## Before you roll back
 
