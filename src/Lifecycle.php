@@ -79,8 +79,8 @@ final class Lifecycle {
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
 			return;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is built from the prefix.
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT instance_id FROM {$table} WHERE method_id = %s", 'perfcsa_account' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WooCommerce may be inactive, and this is a one-off.
+		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT instance_id FROM %i WHERE method_id = %s', $table, 'perfcsa_account' ) );
 		foreach ( $ids as $instance_id ) {
 			delete_option( sprintf( self::OPTION_INSTANCE_PATTERN, (int) $instance_id ) );
 		}
@@ -103,7 +103,7 @@ final class Lifecycle {
 			// A probe rather than SHOW TABLES, which does not list temporary tables. The HPOS table may not exist.
 			$suppress = $wpdb->suppress_errors( true );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from the prefix.
-			$exists = false !== $wpdb->query( "SELECT 1 FROM {$table} LIMIT 1" );
+			$exists = false !== $wpdb->query( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', $table ) );
 			$wpdb->suppress_errors( $suppress );
 			if ( $exists ) {
 				$tables[ $table ] = $id_column;
@@ -118,7 +118,8 @@ final class Lifecycle {
 		);
 		$selects = array();
 		foreach ( $tables as $table => $id_column ) {
-			$selects[] = "SELECT {$id_column} AS id FROM {$table} WHERE {$where}";
+			$ident     = $wpdb->prepare( '%i', $table );
+			$selects[] = "SELECT {$id_column} AS id FROM {$ident} WHERE {$where}";
 		}
 		if ( ! $selects ) {
 			return;
@@ -134,8 +135,9 @@ final class Lifecycle {
 			$list    = implode( ',', $ids );
 			$deleted = 0;
 			foreach ( $tables as $table => $id_column ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are integers.
-				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE {$id_column} IN ({$list}) AND {$where}" );
+				$ident = $wpdb->prepare( '%i', $table );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- identifier from %i, ids are integers, clause prepared above.
+				$deleted += (int) $wpdb->query( "DELETE FROM {$ident} WHERE {$id_column} IN ({$list}) AND {$where}" );
 			}
 		} while ( $deleted > 0 );
 		wp_cache_flush();
