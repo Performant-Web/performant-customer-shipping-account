@@ -115,3 +115,23 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfcsa-security-probe.php'
 	);
 }
+
+/**
+ * Test-only mail capture (tests/e2e/fixtures/mail-capture.php, #69): `on` copies it into the tests site's
+ * mu-plugins with an empty log, `off` removes it and its log. While on, no email is sent.
+ */
+export function mailCapture( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-customer-shipping-account/tests/e2e/fixtures/mail-capture.php wp-content/mu-plugins/perfcsa-mail-capture.php && rm -f wp-content/uploads/perfcsa-mail.json'
+			: 'rm -f wp-content/mu-plugins/perfcsa-mail-capture.php wp-content/uploads/perfcsa-mail.json'
+	);
+}
+
+export type CapturedMail = { to: string; subject: string; message: string };
+
+/** The emails captured so far. */
+export function capturedMail(): CapturedMail[] {
+	const json = testsCli( 'cat wp-content/uploads/perfcsa-mail.json 2>/dev/null || true' );
+	return json.trim() ? ( JSON.parse( json ) as CapturedMail[] ) : [];
+}
