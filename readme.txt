@@ -3,6 +3,8 @@ Tags: shipping account, freight collect, carrier account, b2b, woocommerce shipp
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.0
+WC requires at least: 9.9
+WC tested up to: 11.4
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -76,7 +78,7 @@ The plugin does not load on WooCommerce versions older than 9.9. Update WooComme
 
 = Is the number in the customer's emails? =
 
-No. The customer's order emails (processing, completed, on hold and invoice) do not show the account number. The store's New order email shows it, with the carrier. The carrier name may appear in customer emails.
+No. The customer's order emails (processing, completed, on hold and invoice) show neither the carrier nor the account number. The store's New order email shows both.
 
 == For developers ==
 
