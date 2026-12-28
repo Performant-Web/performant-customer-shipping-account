@@ -80,6 +80,19 @@ test.describe( 'Block checkout fields', () => {
 		await fillAddress( page );
 	}
 
+	// The block saves a chosen rate in a delayed background request and applies its reply when it lands. Wait for
+	// that reply before the next action, or a late one puts the old rate back over a click that followed it.
+	async function chooseRate( page: Page, idPrefix: string ) {
+		const saved = page.waitForResponse(
+			( response ) =>
+				response.request().method() === 'POST' &&
+				decodeURIComponent( response.url() ).includes( '/wc/store/v1/batch' ) &&
+				( response.request().postData() ?? '' ).includes( `"rate_id":"${ idPrefix }` )
+		);
+		await page.locator( `input[value^="${ idPrefix }"]` ).check();
+		await saved;
+	}
+
 	// The account keys the placed order holds, read as the admin through the REST API.
 	async function placedMeta( page: Page, keys: RegExp ): Promise< Record< string, string > > {
 		const id = page.url().match( /order-received\/(\d+)/ )?.[ 1 ];
@@ -108,13 +121,12 @@ test.describe( 'Block checkout fields', () => {
 		} );
 		await openCheckout( page );
 
-		const ours = page.locator( 'input[value^="perfcsa_account:"]' );
 		const flat = page.locator( 'input[value^="flat_rate:"]' );
 		const number = page.getByLabel( 'Carrier account number' );
 		await flat.check();
 		await expect( number ).toBeHidden();
 
-		await ours.check();
+		await chooseRate( page, 'perfcsa_account:' );
 		await expect( number ).toBeVisible();
 		await expect( page.getByLabel( 'Carrier name' ) ).toBeHidden();
 		await page.getByLabel( 'Carrier', { exact: true } ).selectOption( 'other' );
@@ -134,7 +146,7 @@ test.describe( 'Block checkout fields', () => {
 
 	test( 'a listed carrier is placed with its name and number', async ( { page } ) => {
 		await openCheckout( page );
-		await page.locator( 'input[value^="perfcsa_account:"]' ).check();
+		await chooseRate( page, 'perfcsa_account:' );
 		await page.getByLabel( 'Carrier', { exact: true } ).selectOption( 'ups' );
 		await page.getByLabel( 'Carrier account number' ).fill( '123-ABC' );
 		await page.getByRole( 'button', { name: 'Place Order' } ).click();
@@ -149,10 +161,10 @@ test.describe( 'Block checkout fields', () => {
 
 	test( 'filled fields are dropped when Flat rate is chosen', async ( { page } ) => {
 		await openCheckout( page );
-		await page.locator( 'input[value^="perfcsa_account:"]' ).check();
+		await chooseRate( page, 'perfcsa_account:' );
 		await page.getByLabel( 'Carrier', { exact: true } ).selectOption( 'ups' );
 		await page.getByLabel( 'Carrier account number' ).fill( '123-ABC' );
-		await page.locator( 'input[value^="flat_rate:"]' ).check();
+		await chooseRate( page, 'flat_rate:' );
 		await expect( page.getByLabel( 'Carrier account number' ) ).toBeHidden();
 		await page.getByRole( 'button', { name: 'Place Order' } ).click();
 		await expect( page ).toHaveURL( /order-received/ );
@@ -163,7 +175,7 @@ test.describe( 'Block checkout fields', () => {
 	test( 'our rate without a number is refused and no order is placed', async ( { page } ) => {
 		const before = await placedOrderCount();
 		await openCheckout( page );
-		await page.locator( 'input[value^="perfcsa_account:"]' ).check();
+		await chooseRate( page, 'perfcsa_account:' );
 		await page.getByLabel( 'Carrier', { exact: true } ).selectOption( 'ups' );
 		await page.getByRole( 'button', { name: 'Place Order' } ).click();
 		// The block's own required check refuses first, at the field, so the page never posts (the server's
