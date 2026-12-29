@@ -267,13 +267,19 @@ class OrderScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Our block fields are removed from WooCommerce's admin list.
+	 * Our block fields are removed from WooCommerce's admin list, as WooCommerce builds it: keyed by the
+	 * unprefixed field id, with the `_wc_other/` prefix only in the field's own `id` (CheckoutFieldsAdmin).
 	 */
 	public function test_block_fields_hidden() {
 		$fields = array(
-			'_wc_other/performant-csa/carrier' => array(),
-			'_wc_other/other-plugin/field'     => array(),
+			'performant-csa/carrier'        => array( 'id' => '_wc_other/performant-csa/carrier' ),
+			'performant-csa/carrier-other'  => array( 'id' => '_wc_other/performant-csa/carrier-other' ),
+			'performant-csa/account-number' => array( 'id' => '_wc_other/performant-csa/account-number' ),
+			'other-plugin/field'            => array( 'id' => '_wc_other/other-plugin/field' ),
 		);
-		$this->assertSame( array( '_wc_other/other-plugin/field' => array() ), OrderScreen::hide_block_fields( $fields ) );
+		$this->assertSame(
+			array( 'other-plugin/field' => array( 'id' => '_wc_other/other-plugin/field' ) ),
+			OrderScreen::hide_block_fields( $fields )
+		);
 	}
 }

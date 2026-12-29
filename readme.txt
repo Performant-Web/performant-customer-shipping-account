@@ -120,3 +120,4 @@ Templates, loaded with `wc_get_template()`, can be overridden by copying them to
 * New: WooCommerce personal-data exporter and eraser cover the account number.
 * New: "Also remove shipping accounts from orders" setting; when ticked, deleting the plugin removes the carrier and account number from orders.
 * Compatible with HPOS and block checkout; per-site on multisite.
+* Fixed: the order screen shows the account number once, in the "Customer shipping account" box, not again in WooCommerce's own field.

@@ -120,6 +120,9 @@ final class OrderScreen {
 	/**
 	 * Take our three fields off WooCommerce's own block-field list on this screen.
 	 *
+	 * WooCommerce keys these entries by the unprefixed field id and puts the `_wc_other/` prefix only in each
+	 * entry's `id`, so both forms are matched.
+	 *
 	 * @param mixed $fields The admin shipping fields.
 	 * @return mixed
 	 */
@@ -127,8 +130,13 @@ final class OrderScreen {
 		if ( ! is_array( $fields ) ) {
 			return $fields;
 		}
-		foreach ( array( BlockCheckout::CARRIER, BlockCheckout::CARRIER_OTHER, BlockCheckout::ACCOUNT_NUMBER ) as $id ) {
-			unset( $fields[ BlockCheckout::STORED . $id ] );
+		$ours   = array( BlockCheckout::CARRIER, BlockCheckout::CARRIER_OTHER, BlockCheckout::ACCOUNT_NUMBER );
+		$stored = array_map( static fn( string $id ): string => BlockCheckout::STORED . $id, $ours );
+		foreach ( $fields as $key => $field ) {
+			$stored_id = is_array( $field ) ? (string) ( $field['id'] ?? '' ) : '';
+			if ( in_array( $key, $ours, true ) || in_array( $stored_id, $stored, true ) ) {
+				unset( $fields[ $key ] );
+			}
 		}
 		return $fields;
 	}
