@@ -97,6 +97,10 @@ test.describe( 'Accuracy of the order box and the New order email', () => {
 		await expect( box.getByLabel( 'Carrier', { exact: true } ).locator( 'option:checked' ) ).toHaveText( carrierName );
 		await expect( box.getByLabel( 'Carrier account number' ) ).toHaveValue( number );
 		await expect( box.locator( `input[value="${ number }"]` ), 'the number once in the box' ).toHaveCount( 1 );
+		// Once on the whole screen, not only in our box: WooCommerce's own copy of the field must not show (SPEC §8 F3).
+		// Input values are not text, so count in the markup.
+		const screenHtml = await adminPage.locator( '#wpbody-content' ).innerHTML();
+		expect( screenHtml.split( number ).length - 1, 'the number once on the order screen' ).toBe( 1 );
 		await admin.close();
 
 		// Emails: claim "the New order email has the line once; the customer's email has neither carrier nor number".
