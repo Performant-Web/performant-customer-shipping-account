@@ -1,4 +1,5 @@
 === Performant Customer Shipping Account for WooCommerce ===
+Contributors: performantweb
 Tags: shipping account, freight collect, carrier account, b2b, woocommerce shipping
 Requires at least: 6.8
 Tested up to: 7.2
