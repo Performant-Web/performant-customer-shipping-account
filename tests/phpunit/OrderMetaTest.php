@@ -7,7 +7,6 @@
 
 namespace Performant\CustomerShippingAccount\Tests;
 
-use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use Performant\CustomerShippingAccount\OrderMeta;
 use WP_UnitTestCase;
@@ -76,7 +75,6 @@ class OrderMetaTest extends WP_UnitTestCase {
 	 */
 	private function use_hpos( bool $on ): void {
 		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
-		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
 		update_option( 'woocommerce_custom_orders_table_enabled', $on ? 'yes' : 'no' );
 	}
 
@@ -124,6 +122,17 @@ class OrderMetaTest extends WP_UnitTestCase {
 		$this->assertSame( 'UPS', $fresh->get_meta( OrderMeta::CARRIER_NAME ) );
 		$this->assertSame( 'A1-2345', $fresh->get_meta( OrderMeta::ACCOUNT_NUMBER ) );
 		$this->assertSame( self::VALUES, OrderMeta::get( $fresh ) );
+	}
+
+	/**
+	 * The HPOS tables are real tables, not the temporary ones a test would make (MySQL can't join a temporary table to itself).
+	 */
+	public function test_hpos_tables_are_real_tables() {
+		global $wpdb;
+		$this->use_hpos( true );
+		$table = $wpdb->prefix . 'wc_orders';
+		// SHOW TABLES does not list temporary tables, so this fails if the table was made as one.
+		$this->assertSame( $table, $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
