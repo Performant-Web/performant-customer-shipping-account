@@ -110,7 +110,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$GLOBALS['wp_current_filter'][] = 'admin_init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		Lifecycle::add_privacy_policy_content();
 		array_pop( $GLOBALS['wp_current_filter'] );
-		$names = wp_list_pluck( (array) ( new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) )->getValue(), 'plugin_name' );
+		$names = wp_list_pluck( (array) perfcsa_accessible( new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) )->getValue(), 'plugin_name' );
 		$this->assertContains( 'Performant Customer Shipping Account for WooCommerce', $names, wp_json_encode( $names ) );
 	}
 
