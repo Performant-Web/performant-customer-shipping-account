@@ -7,7 +7,6 @@
 
 namespace Performant\CustomerShippingAccount\Tests;
 
-use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
 use Performant\CustomerShippingAccount\Admin\OrderScreen;
 use Performant\CustomerShippingAccount\OrderMeta;
 use WP_UnitTestCase;
@@ -70,7 +69,6 @@ class OrderScreenTest extends WP_UnitTestCase {
 	 */
 	private function use_hpos( bool $on ): void {
 		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
-		wc_get_container()->get( DataSynchronizer::class )->create_database_tables();
 		update_option( 'woocommerce_custom_orders_table_enabled', $on ? 'yes' : 'no' );
 	}
 
