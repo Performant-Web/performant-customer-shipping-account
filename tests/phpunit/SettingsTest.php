@@ -22,8 +22,7 @@ class SettingsTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not active.' );
 		}
 		require_once WC_ABSPATH . 'includes/admin/class-wc-admin-settings.php';
-		$errors = new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' );
-		$errors->setAccessible( true );
+		$errors = perfcsa_accessible( new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' ) );
 		$errors->setValue( null, array() );
 		$admin = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
 		$admin->add_cap( 'manage_woocommerce' );
@@ -61,8 +60,7 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	private function errors(): array {
-		$errors = new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' );
-		$errors->setAccessible( true );
+		$errors = perfcsa_accessible( new \ReflectionProperty( \WC_Admin_Settings::class, 'errors' ) );
 		return (array) $errors->getValue();
 	}
 

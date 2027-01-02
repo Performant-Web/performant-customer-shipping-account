@@ -43,8 +43,7 @@ class NoNetworkTest extends WP_UnitTestCase {
 			3
 		);
 		// boot() is a no-op once it has run, so clear its guard first; the bootstrap has already booted.
-		$prop = new \ReflectionProperty( \Performant\CustomerShippingAccount\Plugin::class, 'booted' );
-		$prop->setAccessible( true );
+		$prop = perfcsa_accessible( new \ReflectionProperty( \Performant\CustomerShippingAccount\Plugin::class, 'booted' ) );
 		$prop->setValue( null, false );
 		$loaded = did_action( 'perfcsa_loaded' );
 		\Performant\CustomerShippingAccount\Plugin::boot();
